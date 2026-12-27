@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChemLit — 化学英文文献反应条件结构化提取助手</title>
+  <meta name="description" content="帮助化学化工研发人员快速从英文论文摘要或实验段落中提取标准化反应条件对比表，支持离线演示、浏览器本地直连 OpenAI 兼容接口、行内人工核查与 CSV/Markdown 导出。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Academic Masthead -->
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CL</div>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-name">ChemLit</h1>
+            <span class="brand-tag">v1.0 · Academic Tool</span>
+          </div>
+          <p class="brand-subtitle">化学英文文献反应条件结构化提取助手 · Literature Reaction Condition Extractor</p>
+        </div>
+      </div>
+      <div class="masthead-actions">
+        <span id="activeModeBadge" class="status-pill status-pill--demo">离线演示模式</span>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/gudaojianchuan-crypto/chemlit" target="_blank" rel="noopener noreferrer">
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Privacy & Compliance Bar -->
+  <div class="compliance-bar" role="note">
+    <div class="container compliance-inner">
+      <span class="compliance-badge">隐私与合规提示</span>
+      <p class="compliance-text">
+        在线模式采用纯前端直连架构，您的 API Key 仅保存于当前浏览器本地（localStorage），不经过任何第三方中转服务器。<strong>仅建议处理公开文献，勿上传涉密配方、专利草稿或未公开实验数据。</strong>
+      </p>
+    </div>
+  </div>
+
+  <main class="container main-content">
+    <!-- Section 1: Input & Extraction Workspace -->
+    <section class="panel" aria-labelledby="input-section-title">
+      <div class="panel-header">
+        <div>
+          <h2 id="input-section-title" class="panel-title">1. 文献段落输入与结构化提取</h2>
+          <p class="panel-desc">支持有机合成、多相/均相催化及材料制备英文摘要与 Experimental Section 节选。</p>
+        </div>
+        <div class="mode-tabs" role="tablist" aria-label="提取模式切换">
+          <button type="button" role="tab" id="tabDemo" class="mode-tab is-active" aria-selected="true" data-mode="demo">
+            离线演示模式
+          </button>
+          <button type="button" role="tab" id="tabOnline" class="mode-tab" aria-selected="false" data-mode="online">
+            在线 AI 提取模式
+          </button>
+        </div>
+      </div>
+
+      <!-- Offline Demo Panel -->
+      <div id="demoPanel" class="mode-panel">
+        <div class="demo-intro">
+          <p>无需配置 API Key，点击下方预置英文文献示例即可体验完整的结构化提取、原文溯源核查与多文献对比导出流程。</p>
+          <button type="button" id="btnLoadAllDemos" class="btn btn-secondary btn-sm">
+            一键载入全部 3 篇示例对比
+          </button>
+        </div>
+
+        <div id="demoCards" class="demo-grid" role="list"></div>
+
+        <div class="excerpt-box">
+          <div class="excerpt-box-header">
+            <div class="excerpt-meta">
+              <span id="demoSelectedDomain" class="domain-chip">有机合成</span>
+              <strong id="demoSelectedTitle" class="excerpt-title"></strong>
+              <span id="demoSelectedCitation" class="excerpt-citation"></span>
+            </div>
+            <button type="button" id="btnRunDemoExtract" class="btn btn-primary">
+              提取该文献反应条件（演示）
+            </button>
+          </div>
+          <pre id="demoExcerptText" class="excerpt-text"></pre>
+        </div>
+      </div>
+
+      <!-- Online AI Panel -->
+      <div id="onlinePanel" class="mode-panel is-hidden">
+        <details id="apiConfigDetails" class="api-config-box" open>
+          <summary class="api-config-summary">
+            <span>OpenAI 兼容接口配置（仅存本地浏览器）</span>
+            <span id="apiConfigStatus" class="api-status-text">未配置 API Key</span>
+          </summary>
+          <div class="api-config-body">
+            <div class="preset-row">
+              <span class="field-label-inline">常用接口模板：</span>
+              <button type="button" class="chip-btn" data-preset="deepseek">DeepSeek</button>
+              <button type="button" class="chip-btn" data-preset="openai">OpenAI</button>
+              <button type="button" class="chip-btn" data-preset="siliconflow">SiliconFlow</button>
+              <button type="button" class="chip-btn" data-preset="dashscope">通义千问 (DashScope)</button>
+              <button type="button" class="chip-btn" data-preset="ollama">本地 Ollama</button>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="inputBaseUrl" class="form-label">Base URL</label>
+                <input id="inputBaseUrl" type="url" class="form-input mono" placeholder="https://api.deepseek.com/v1" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label for="inputModel" class="form-label">Model 名称</label>
+                <input id="inputModel" type="text" class="form-input mono" placeholder="deepseek-chat / gpt-4o-mini" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label for="inputApiKey" class="form-label">API Key（本地保存）</label>
+                <div class="input-with-action">
+                  <input id="inputApiKey" type="password" class="form-input mono" placeholder="sk-..." autocomplete="off" />
+                  <button type="button" id="btnToggleKey" class="btn-icon-text" aria-label="显示或隐藏 API Key">显示</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-config-footer">
+              <p class="api-note">
+                请求将直接由浏览器发送至 <code>{Base URL}/chat/completions</code>。若目标接口未开启浏览器跨域（CORS），请使用支持 CORS 的兼容网关或本地代理。
+              </p>
+              <div class="btn-group">
+                <button type="button" id="btnClearApiConfig" class="btn btn-ghost btn-sm">清除本地 Key</button>
+                <button type="button" id="btnSaveApiConfig" class="btn btn-secondary btn-sm">保存配置到本地</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="online-input-area">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="inputSourceCitation" class="form-label">文献来源 / 编号（选填，便于对比表溯源）</label>
+              <input id="inputSourceCitation" type="text" class="form-input" placeholder="例如：J. Org. Chem. 2024, 89, 1234 / Scheme 2" />
+            </div>
+            <div class="form-group">
+              <label for="inputDomain" class="form-label">研究领域分类</label>
+              <select id="inputDomain" class="form-input">
+                <option value="有机合成">有机合成 (Organic Synthesis)</option>
+                <option value="多相催化">多相催化 (Heterogeneous Catalysis)</option>
+                <option value="材料制备">材料制备 (Materials Synthesis)</option>
+                <option value="高分子/电化学">高分子 / 电化学</option>
+                <option value="其他化学文献">其他化学文献</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label for="inputLiteratureText" class="form-label">英文文献摘要或 Experimental Section 段落</label>
+              <button type="button" id="btnFillExampleToOnline" class="link-btn">填入示例英文段落</button>
+            </div>
+            <textarea id="inputLiteratureText" class="form-textarea" rows="7" placeholder="请粘贴英文论文 Abstract 或 Experimental Section 文本（请勿粘贴涉密或未公开配方）..."></textarea>
+          </div>
+
+          <div class="extract-action-row">
+            <div id="extractErrorBox" class="inline-alert is-hidden" role="alert"></div>
+            <div class="btn-group">
+              <button type="button" id="btnClearOnlineText" class="btn btn-ghost">清空文本</button>
+              <button type="button" id="btnRunOnlineExtract" class="btn btn-primary">
+                <span class="btn-label">开始 AI 结构化提取</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Multi-Literature Comparison Table -->
+    <section class="panel" aria-labelledby="table-section-title">
+      <div class="panel-header panel-header--stack">
+        <div>
+          <h2 id="table-section-title" class="panel-title">2. 多文献反应条件对比表</h2>
+          <p class="panel-desc">
+            支持点击任意单元格直接行内人工修正；点击「核查原文」可定位对照英文原句，辅助研发人员排除模型幻觉。
+          </p>
+        </div>
+        <div class="stats-strip" aria-label="当前数据统计">
+          <div class="stat-item">
+            <span class="stat-label">累计条目</span>
+            <strong id="statTotal" class="stat-value">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">已人工核查</span>
+            <strong id="statVerified" class="stat-value stat-value--green">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">当前显示</span>
+            <strong id="statFiltered" class="stat-value">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar: Search, Filter & Export -->
+      <div class="table-toolbar">
+        <div class="filter-group">
+          <input id="searchInput" type="search" class="form-input form-input--sm search-input" placeholder="检索底物、催化剂、溶剂、表征或来源..." aria-label="检索对比表" />
+          <select id="filterDomain" class="form-input form-input--sm" aria-label="按领域筛选">
+            <option value="all">全部领域</option>
+            <option value="有机合成">有机合成</option>
+            <option value="多相催化">多相催化</option>
+            <option value="材料制备">材料制备</option>
+            <option value="高分子/电化学">高分子 / 电化学</option>
+            <option value="其他化学文献">其他化学文献</option>
+          </select>
+          <select id="filterVerified" class="form-input form-input--sm" aria-label="按核查状态筛选">
+            <option value="all">全部核查状态</option>
+            <option value="verified">已人工核查</option>
+            <option value="unverified">待核查</option>
+          </select>
+        </div>
+
+        <div class="export-group">
+          <button type="button" id="btnAddRow" class="btn btn-ghost btn-sm">+ 手动新增行</button>
+          <button type="button" id="btnExportCsv" class="btn btn-secondary btn-sm">导出 CSV (Excel)</button>
+          <button type="button" id="btnCopyMd" class="btn btn-secondary btn-sm">复制 Markdown</button>
+          <button type="button" id="btnDownloadMd" class="btn btn-ghost btn-sm">下载 .md</button>
+          <button type="button" id="btnClearTable" class="btn btn-danger-ghost btn-sm">清空表格</button>
+        </div>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="table-wrapper">
+        <table class="data-table" id="comparisonTable">
+          <thead>
+            <tr>
+              <th class="col-meta">来源 / 核查</th>
+              <th class="col-field">底物<span class="th-en">Substrate</span></th>
+              <th class="col-field">试剂 / 催化剂<span class="th-en">Catalyst / Reagent</span></th>
+              <th class="col-narrow">溶剂<span class="th-en">Solvent</span></th>
+              <th class="col-xs">温度<span class="th-en">Temp</span></th>
+              <th class="col-xs">时间<span class="th-en">Time</span></th>
+              <th class="col-field">收率 / 性能指标<span class="th-en">Yield / Metric</span></th>
+              <th class="col-field">表征手段<span class="th-en">Characterization</span></th>
+              <th class="col-evidence">原文依据片段<span class="th-en">Source Evidence</span></th>
+              <th class="col-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="empty-state is-hidden">
+        <p class="empty-title">当前对比表为空或无匹配筛选结果</p>
+        <p class="empty-desc">可在上方点击「一键载入全部 3 篇示例对比」快速体验，或粘贴英文文献进行 AI 提取。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>ChemLit · 面向化学化工研发的文献条件结构化工具 · MIT License</p>
+      <p>仅用于学术公开文献整理与个人研发效率辅助，所有提取结果请以原文实验段落人工核查为准。</p>
+    </div>
+  </footer>
+
+  <!-- Source Evidence Verification Modal -->
+  <div id="evidenceModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="evidenceModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="evidenceModalTitle" class="modal-title">原文依据核查</h3>
+          <p id="evidenceModalSub" class="modal-subtitle"></p>
+        </div>
+        <button type="button" id="btnCloseModal" class="btn btn-ghost btn-sm" aria-label="关闭弹窗">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section">
+          <div class="modal-section-label">结构化提取摘要</div>
+          <div id="modalSummaryGrid" class="summary-grid"></div>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-label">提取依据片段（Verbatim Evidence）</div>
+          <blockquote id="modalEvidenceQuote" class="evidence-quote"></blockquote>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-label">原始英文段落对照（自动高亮定位）</div>
+          <div id="modalSourceFull" class="source-full-box"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnModalVerify" class="btn btn-primary btn-sm">标记为已人工核查</button>
+        <button type="button" id="btnModalCloseFooter" class="btn btn-ghost btn-sm">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
